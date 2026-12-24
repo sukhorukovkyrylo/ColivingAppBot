@@ -1,0 +1,14 @@
+google_credentials.json
+.env
+coliving.db
+.idea
+*.db
+*.sqlite
+*.sqlite3
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.idea/
+.vscode/
+*.log
