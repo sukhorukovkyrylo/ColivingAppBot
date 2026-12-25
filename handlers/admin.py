@@ -7,6 +7,14 @@ from services.duty_service import format_user_short, format_block_ua
 from keyboards.reply import BTN_ADMIN, main_menu_kb
 from keyboards import inline
 from handlers.utils import esc, safe_edit_message, check_step_cancel
+from datetime import datetime
+import os
+import sqlite3
+import tempfile
+import pytz
+from config import DB_PATH, TIMEZONE
+
+tz = pytz.timezone(TIMEZONE)
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +29,13 @@ def _is_superadmin(role: str) -> bool:
 
 def _deny(bot: TeleBot, call: CallbackQuery) -> None:
     bot.answer_callback_query(call.id, "Немає прав доступу.", show_alert=True)
+
+def _format_size(num_bytes: int) -> str:
+    if num_bytes < 1024:
+        return f"{num_bytes} Б"
+    if num_bytes < 1024 * 1024:
+        return f"{num_bytes / 1024:.1f} КБ"
+    return f"{num_bytes / (1024 * 1024):.2f} МБ"
 
 
 def _render_info_menu(bot: TeleBot, chat_id: int, message_id: int) -> None:
@@ -395,6 +410,81 @@ def register_admin_handlers(bot: TeleBot) -> None:
             show_alert=True,
         )
         _render_sotnyk_menu(bot, call.message.chat.id, call.message.message_id)
+
+        # ==================== РЕЗЕРВНА КОПІЯ БАЗИ ДАНИХ ====================
+
+    @bot.callback_query_handler(func=lambda c: c.data == "adm:db_backup")
+    def cb_admin_db_backup(call: CallbackQuery, data: dict):
+            if not _is_admin(data["db_user"]["role"]):
+                _deny(bot, call)
+                return
+
+            if not os.path.exists(DB_PATH):
+                bot.answer_callback_query(
+                    call.id,
+                    f"❌ Файл бази даних не знайдено: {DB_PATH}",
+                    show_alert=True,
+                )
+                return
+
+            # Надсилаємо в особисті повідомлення з ботом, щоб база не потрапила в груповий чат
+            target_chat_id = call.from_user.id
+            now = datetime.now(tz)
+            backup_filename = f"coliving_backup_{now.strftime('%Y-%m-%d_%H-%M')}.db"
+
+            try:
+                bot.send_chat_action(target_chat_id, "upload_document")
+                with tempfile.TemporaryDirectory() as tmp_dir:
+                    backup_path = os.path.join(tmp_dir, backup_filename)
+                    src_conn = sqlite3.connect(DB_PATH)
+                    dst_conn = sqlite3.connect(backup_path)
+                    try:
+                        src_conn.backup(dst_conn)
+                        users_cnt = dst_conn.execute(
+                            "SELECT COUNT(*) FROM users WHERE is_active = 1"
+                        ).fetchone()[0]
+                        duty_cnt = dst_conn.execute(
+                            "SELECT COUNT(*) FROM duty_schedule WHERE in_sheet = 1"
+                        ).fetchone()[0]
+                        payments_cnt = dst_conn.execute(
+                            "SELECT COUNT(*) FROM payments"
+                        ).fetchone()[0]
+                        info_cnt = dst_conn.execute(
+                            "SELECT COUNT(*) FROM info_sections"
+                        ).fetchone()[0]
+                    finally:
+                        dst_conn.close()
+                        src_conn.close()
+
+                    size_str = _format_size(os.path.getsize(backup_path))
+                    caption = (
+                        f"💾 <b>Резервна копія бази даних</b>\n\n"
+                        f"🕒 <b>Час:</b> {now.strftime('%d.%m.%Y %H:%M:%S')}\n"
+                        f"📦 <b>Розмір:</b> {size_str}\n"
+                        f"📊 <b>У базі:</b> {users_cnt} мешканців · "
+                        f"{duty_cnt} днів чергувань · {payments_cnt} записів оплат · {info_cnt} розд. інфо"
+                    )
+
+                    with open(backup_path, "rb") as doc:
+                        bot.send_document(
+                            target_chat_id,
+                            doc,
+                            caption=caption,
+                            parse_mode="HTML",
+                            timeout=30,
+                        )
+
+                if call.message.chat.id != target_chat_id:
+                    bot.answer_callback_query(call.id, "✅ Базу надіслано тобі в особисті повідомлення.")
+                else:
+                    bot.answer_callback_query(call.id, "✅ Базу даних надіслано!")
+            except Exception as e:
+                logger.error(f"Помилка створення/відправки бекапу БД: {e}")
+                bot.answer_callback_query(
+                    call.id,
+                    f"❌ Не вдалося надіслати базу: {str(e)[:150]}",
+                    show_alert=True,
+                )
 
 
 # ==================== STEP HANDLERS ====================

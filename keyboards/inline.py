@@ -145,6 +145,7 @@ def admin_main_kb(role: str) -> InlineKeyboardMarkup:
         InlineKeyboardButton("📥 Оновити вкладку з таблиці", callback_data="adm:sync_pay"),
         InlineKeyboardButton("✏️ Замінити чергового на зміну", callback_data="adm:duty_single"),
         InlineKeyboardButton("📌 Редагувати важливу інформацію", callback_data="adm:info_menu"),
+        InlineKeyboardButton("💾 Завантажити базу даних (.db)", callback_data="adm:db_backup"),
     )
     if role == "superadmin":
         kb.add(
@@ -152,7 +153,6 @@ def admin_main_kb(role: str) -> InlineKeyboardMarkup:
             InlineKeyboardButton("👑 Призначити / зняти Сотника", callback_data="adm:sotnyk_menu"),
         )
     return kb
-
 
 def admin_pick_block_kb(blocks: list[dict]) -> InlineKeyboardMarkup:
     kb = InlineKeyboardMarkup(row_width=1)
