@@ -1,6 +1,7 @@
 google_credentials.json
 .env
 coliving.db
+SERVER.md
 .idea
 *.db
 *.sqlite
