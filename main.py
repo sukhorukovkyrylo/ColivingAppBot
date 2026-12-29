@@ -1,6 +1,6 @@
 import logging
 import telebot
-from config import BOT_TOKEN
+from config import *
 from database.db import init_db
 from services.sheets_sync import (
     pull_from_sheet_to_db,
@@ -17,6 +17,15 @@ from handlers.dossier import register_dossier_handlers
 from handlers.info import register_info_handlers
 from handlers.power import register_power_handlers
 from handlers.admin import register_admin_handlers
+from services.ecoflow import EcoFlowClient
+from services.power_monitor import PowerMonitor
+
+ecoflow_client = EcoFlowClient(
+    access_key=ECOFLOW_ACCESS_KEY,
+    secret_key=ECOFLOW_SECRET_KEY,
+    sn=ECOFLOW_SN,
+    host=ECOFLOW_HOST,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -56,6 +65,9 @@ def main() -> None:
 
     scheduler = start_scheduler(bot)
     logger.info("Планувальник запущено.")
+
+    power_monitor = PowerMonitor(bot, ecoflow_client)
+    power_monitor.start()  # Runs init_power_tables() even if POWER_NOTIFY_ENABLED=false
 
     logger.info("Бот колівінгу запущено!")
     try:

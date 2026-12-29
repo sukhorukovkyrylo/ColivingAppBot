@@ -118,20 +118,31 @@ def info_back_kb() -> InlineKeyboardMarkup:
 
 # ==================== POWER & ECOFLOW ====================
 
-def power_status_kb() -> InlineKeyboardMarkup:
+def _power_notify_btn(is_subscribed: bool, view: str) -> InlineKeyboardButton:
+    label = (
+        "🔕 Вимкнути сповіщення про світло"
+        if is_subscribed
+        else "🔔 Увімкнути сповіщення про світло"
+    )
+    return InlineKeyboardButton(label, callback_data=f"pwr:toggle:{view}")
+
+
+def power_status_kb(is_subscribed: bool = False) -> InlineKeyboardMarkup:
     kb = InlineKeyboardMarkup(row_width=1)
     kb.add(
         InlineKeyboardButton("🔋 Показати стан EcoFlow", callback_data="power:ecoflow"),
         InlineKeyboardButton("🔄 Оновити", callback_data="power:refresh"),
+        _power_notify_btn(is_subscribed, "status"),
     )
     return kb
 
 
-def ecoflow_details_kb() -> InlineKeyboardMarkup:
+def ecoflow_details_kb(is_subscribed: bool = False) -> InlineKeyboardMarkup:
     kb = InlineKeyboardMarkup(row_width=1)
     kb.add(
         InlineKeyboardButton("🔄 Оновити стан EcoFlow", callback_data="power:ecoflow"),
         InlineKeyboardButton("⬅️ Назад (чи є світло)", callback_data="power:refresh"),
+        _power_notify_btn(is_subscribed, "details"),
     )
     return kb
 
@@ -160,4 +171,22 @@ def admin_pick_block_kb(blocks: list[dict]) -> InlineKeyboardMarkup:
         label = f"{format_block_ua(b['block_start'], b['block_end'])} — {format_user_short(b)}"
         kb.add(InlineKeyboardButton(label, callback_data=f"adm:duty_pick:{b['block_start']}"))
     kb.add(InlineKeyboardButton("⬅️ В адмін-панель", callback_data="adm:main"))
+    return kb
+
+def power_notify_kb(is_subscribed: bool) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardMarkup(row_width=1)
+    if is_subscribed:
+        kb.add(
+            InlineKeyboardButton(
+                "🔕 Вимкнути сповіщення про світло",
+                callback_data="pwr:toggle",
+            )
+        )
+    else:
+        kb.add(
+            InlineKeyboardButton(
+                "🔔 Увімкнути сповіщення про світло",
+                callback_data="pwr:toggle",
+            )
+        )
     return kb
